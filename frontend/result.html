@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+<title>Result</title>
+</head>
+
+<body>
+
+<h2>Communication Result</h2>
+
+<p id="speech"></p>
+
+<p id="feedback"></p>
+
+<script>
+
+let speech = localStorage.getItem("speech");
+
+document.getElementById("speech").innerHTML = speech;
+
+analyzeSpeech(speech);
+
+function analyzeSpeech(text)
+{
+
+let fillers=["um","uh","like","basically"];
+
+let count=0;
+
+fillers.forEach(word=>{
+if(text.includes(word))
+count++;
+});
+
+let score=10-count;
+
+let result="Score: "+score+"/10 <br>";
+
+if(count>2)
+result+="Try reducing filler words.<br>";
+
+if(text.length<40)
+result+="Speak with more explanation.<br>";
+
+if(text.length>100)
+result+="Good detailed answer.<br>";
+
+document.getElementById("feedback").innerHTML=result;
+
+}
+
+</script>
+
+</body>
+</html>

@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>AI Communication Trainer</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="container">
+    <h1>AI Personal Communication Trainer</h1>
+    <input type="text" id="name" placeholder="Enter your name">
+    <button onclick="start()">Start Speaking</button>
+</div>
+
+<script>
+function start() {
+    let name = document.getElementById("name").value;
+    if(name==""){
+        alert("Please enter your name");
+        return;
+    }
+    localStorage.setItem("username", name);
+    window.location = "practice.html";
+}
+</script>
+</body>
+</html>

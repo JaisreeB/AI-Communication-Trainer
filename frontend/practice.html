@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>AI Communication Trainer</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="container">
+    <h2>Hello <span id="username"></span>! Speak Now</h2>
+
+    <img id="avatar" src="cartoon.png" style="width:120px; margin:15px auto; display:block; transition: transform 0.2s;">
+
+    <button id="startBtn">Start Speaking</button>
+    <button id="stopBtn" style="display:none;">Stop Speaking</button>
+
+    <p><strong>Your Speech:</strong></p>
+    <p id="speech">Waiting for you to speak...</p>
+
+    <p><strong>AI Feedback:</strong></p>
+    <p id="feedback">Feedback will appear here.</p>
+</div>
+
+<script>
+document.getElementById("username").innerText = localStorage.getItem("username") || "User";
+
+let recognition;
+let finalTranscript = "";
+let lastResultTime = Date.now();
+let gapCount = 0;
+let mispronouncedCount = 0;
+
+document.getElementById("startBtn").addEventListener("click", () => {
+    startSpeech();
+    document.getElementById("startBtn").style.display = "none";
+    document.getElementById("stopBtn").style.display = "inline-block";
+});
+
+document.getElementById("stopBtn").addEventListener("click", () => {
+    if (recognition) recognition.stop();
+    document.getElementById("startBtn").style.display = "inline-block";
+    document.getElementById("stopBtn").style.display = "none";
+});
+
+function startSpeech() {
+    finalTranscript = "";
+    gapCount = 0;
+    mispronouncedCount = 0;
+    recognition = new webkitSpeechRecognition();
+    recognition.lang = "en-US";
+    recognition.continuous = true;
+    recognition.interimResults = true;
+
+    recognition.start();
+    document.getElementById("speech").innerHTML = "Listening... 🎤";
+
+    recognition.onresult = function(event) {
+        let interim_transcript = "";
+        let now = Date.now();
+        if(now - lastResultTime > 2000){ gapCount += 1; }
+        lastResultTime = now;
+
+        for (let i = event.resultIndex; i < event.results.length; ++i) {
+            interim_transcript += event.results[i][0].transcript + " ";
+            if(event.results[i][0].confidence < 0.6){ mispronouncedCount += 1; }
+        }
+        finalTranscript = interim_transcript.trim();
+        displayTypingEffect(finalTranscript, "speech");
+    }
+
+    recognition.onerror = function(event){
+        document.getElementById("feedback").innerHTML = "Error capturing speech: " + event.error;
+    }
+
+    recognition.onend = function(){
+        if(finalTranscript.length > 0){
+            sendToBackend(finalTranscript);
+        }
+    }
+}
+
+function displayTypingEffect(text, elementId){
+    const el = document.getElementById(elementId);
+    el.innerHTML = "";
+    let i = 0;
+    let interval = setInterval(()=>{
+        el.innerHTML += text[i];
+        i++;
+        if(i >= text.length) clearInterval(interval);
+    }, 40);
+}
+
+function countFillers(text){
+    let fillers = ["um","uh","like","basically"];
+    let count = 0;
+    text = text.toLowerCase();
+    fillers.forEach(f => {
+        count += (text.match(new RegExp(`\\b${f}\\b`, "g")) || []).length;
+    });
+    return count;
+}
+
+async function sendToBackend(text){
+    const fillerCount = countFillers(text);
+    try{
+        const response = await fetch("http://127.0.0.1:8000/analyze", {
+            method: "POST",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({
+                text: text,
+                filler_count: fillerCount,
+                gap_count: gapCount,
+                mispronounced_count: mispronouncedCount
+            })
+        });
+
+        const data = await response.json();
+
+        document.getElementById("feedback").innerHTML = `<strong>Score:</strong> ${data.score}/10<br>
+        <strong>Feedback:</strong> ${data.feedback}<br>
+        <em>Words: ${data.word_count}, Fillers: ${fillerCount}, Gaps: ${gapCount}, Mispronounced: ${mispronouncedCount}</em>`;
+
+        speakFeedback(data.feedback);
+
+    } catch(err){
+        console.error("Error connecting to backend:", err);
+        document.getElementById("feedback").innerHTML = "Error: Could not connect to AI server.";
+    }
+}
+
+function speakFeedback(text){
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.lang = 'en-US';
+    utterance.rate = 0.9;
+    utterance.pitch = 1.2;
+
+    const avatar = document.getElementById("avatar");
+    avatar.style.transform = "scale(1.1)";
+    utterance.onend = () => { avatar.style.transform = "scale(1)"; }
+
+    speechSynthesis.speak(utterance);
+}
+</script>
+</body>
+</html>
